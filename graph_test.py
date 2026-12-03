@@ -18,7 +18,21 @@ for a in combinations(g,3):
     if is_clique(a):
         print(a)
 
-# try this to compare triangles with groups of four
-# for group in combinations(g,4):
-#     if is_clique(group):
-#         print(group)
+best = ()
+for k in range(1,len(g)+1):
+    for a in combinations(g,k):
+        if is_clique(a) and len(a)>len(best):
+            best=a
+print('largest',best)
+
+# a clique can be maximal without being the largest one
+for k in range(1,len(g)+1):
+    for a in combinations(g,k):
+        if is_clique(a) and not any(is_clique(a+(v,)) for v in g if v not in a):
+            print('maximal',a)
+
+# try this to check if a triangle can be extended
+# triangle=(1,2,3)
+# for v in g:
+#     if v not in triangle:
+#         print(v,is_clique(triangle+(v,)))
