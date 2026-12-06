@@ -29,19 +29,25 @@ plt.tight_layout()
 plt.savefig('ratings_per_user.png')
 plt.close()
 
-# average rating is another way of looking at this
-# r.groupby('userId').rating.mean().hist()
-
 top=r.movieId.value_counts().head(10)
 for movie,count in top.items():
     title=m.loc[m.movieId==movie,'title'].iloc[0]
     print(title,count)
 
-# try this to check whether activity and average rating look related
-# activity=r.groupby('userId').size()
-# average=r.groupby('userId').rating.mean()
-# plt.scatter(activity,average,s=5,alpha=.4)
-# plt.xlabel('ratings per user')
-# plt.ylabel('average rating')
-# plt.savefig('activity_vs_average.png')
-# plt.close()
+q=r[r.rating>=4]
+print(len(q),len(q)/len(r))
+u=sorted(r.userId.unique())
+d={i:set() for i in u}
+for i,j in zip(q.userId,q.movieId):
+    d[i].add(j)
+
+# compare how many ratings we kept
+plt.bar(['kept','removed'],[len(q),len(r)-len(q)])
+plt.tight_layout()
+plt.savefig('kept_ratings.png')
+plt.close()
+
+# try this to compare different definitions of liked
+# for cutoff in [3,3.5,4,4.5,5]:
+#     kept=r[r.rating>=cutoff]
+#     print(cutoff,len(kept),len(kept)/len(r))
