@@ -9,6 +9,22 @@ print('ratings',len(r))
 print('users',r.userId.nunique())
 print('movies',len(m))
 
-# try this to check the range of ratings
-# print(r.rating.min(),r.rating.max())
-# print(r.isna().sum())
+import matplotlib.pyplot as plt
+
+# see how the ratings are distributed
+counts=r.rating.value_counts().sort_index()
+print(counts)
+counts.plot(kind='bar')
+plt.xlabel('rating')
+plt.ylabel('count')
+plt.tight_layout()
+plt.savefig('rating_counts.png')
+plt.close()
+
+# try this to look at only the lower ratings
+# low=r[r.rating<3]
+# low.rating.value_counts().sort_index().plot(kind='bar')
+# plt.xlabel('rating below three')
+# plt.tight_layout()
+# plt.savefig('low_ratings.png')
+# plt.close()
