@@ -23,8 +23,22 @@ for a,b in combinations(u,2):
     s.append((a,b,score,common))
 print(s[:10])
 
-# try this to compare jaccard with the overlap coefficient
-# for a,b,score,common in s[:20]:
-#     smaller=min(len(d[a]),len(d[b]))
-#     if smaller:
-#         print(a,b,score,common/smaller)
+for t in [.05,.1,.15,.2,.3,.4]:
+    n=0
+    for a,b,score,common in s:
+        if score>t:
+            n+=1
+    print(t,n)
+
+# using a strict cutoff here rather than including ties
+
+# try this to check how exact ties affect the cutoff
+# for cutoff in [.1,.4]:
+#     strict=0
+#     inclusive=0
+#     for a,b,score,common in s:
+#         if score>cutoff:
+#             strict+=1
+#         if score>=cutoff:
+#             inclusive+=1
+#     print(cutoff,strict,inclusive)
