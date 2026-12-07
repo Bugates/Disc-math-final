@@ -11,18 +11,20 @@ d={i:set() for i in u}
 for i,j in zip(q.userId,q.movieId):
     d[i].add(j)
 
-a,b=u[0],u[1]
-print('overlap',len(d[a]&d[b]))
-print('all movies',len(d[a]|d[b]))
+from itertools import combinations
 
-# another possibility is dividing by the smaller list
-# print(len(d[a]&d[b])/min(len(d[a]),len(d[b])))
+s=[]
+for a,b in combinations(u,2):
+    common=len(d[a]&d[b])
+    union=len(d[a]|d[b])
+    score=0
+    if union:
+        score=common/union
+    s.append((a,b,score,common))
+print(s[:10])
 
-for i in u[:5]:
-    for j in u[:5]:
-        if i<j:
-            print(i,j,len(d[i]&d[j]))
-
-# try this to look at users who have a lot of liked movies
-# counts=sorted([(u0,len(d[u0])) for u0 in u],key=lambda x:x[1],reverse=True)
-# print(counts[:10])
+# try this to compare jaccard with the overlap coefficient
+# for a,b,score,common in s[:20]:
+#     smaller=min(len(d[a]),len(d[b]))
+#     if smaller:
+#         print(a,b,score,common/smaller)
