@@ -1,67 +1,48 @@
 from pathlib import Path
+from itertools import combinations
 import pandas as pd
 
 p=Path('ml-latest-small')
 r=pd.read_csv(p/'ratings.csv')
-
-q=r[r.rating>=4]
-print(len(q),len(q)/len(r))
-u=sorted(r.userId.unique())
-d={i:set() for i in u}
-for i,j in zip(q.userId,q.movieId):
-    d[i].add(j)
-
-from itertools import combinations
-
-s=[]
-for a,b in combinations(u,2):
-    common=len(d[a]&d[b])
-    union=len(d[a]|d[b])
+users=sorted(r.userId.unique())
+likes={u:set() for u in users}
+positive=r[r.rating>=4]
+for u,movie in zip(positive.userId,positive.movieId):
+    likes[u].add(movie)
+sim={}
+for a,b in combinations(users,2):
+    common=len(likes[a]&likes[b])
+    union=len(likes[a])+len(likes[b])-common
     score=0
     if union:
         score=common/union
-    s.append((a,b,score,common))
-print(s[:10])
+    sim[a,b]=(score,common)
 
-for t in [.05,.1,.15,.2,.3,.4]:
-    n=0
-    for a,b,score,common in s:
-        if score>t:
-            n+=1
-    print(t,n)
+def graph(ids,t=.1,min_common=0):
+    ids=sorted(ids)
+    g={u:set() for u in ids}
+    for a,b in combinations(ids,2):
+        score,n=sim[a,b]
+        if score>=t and n>=min_common:
+            g[a].add(b)
+            g[b].add(a)
+    return g
 
-# using a strict cutoff here rather than including ties
 
-import matplotlib.pyplot as plt
+def density(g):
+    return sum(map(len,g.values()))/(len(g)*(len(g)-1)) if len(g)>1 else 0
 
-plt.hist([z for a,b,z,k in s],bins=50)
-plt.xlabel('jaccard similarity')
-plt.ylabel('pairs')
-plt.tight_layout()
-plt.savefig('similarity_histogram.png')
-plt.close()
+def edges(g):
+    return sum(map(len,g.values()))//2
 
-ts=[.05,.1,.15,.2,.3,.4]
-plt.plot(ts,[sum(z>t for a,b,z,k in s) for t in ts],'o-')
-plt.xlabel('cutoff')
-plt.ylabel('edges')
-plt.tight_layout()
-plt.savefig('edge_counts.png')
-plt.close()
+g=graph(users)
+print(len(g),edges(g),density(g))
+print(list(g.items())[:2])
+# try requiring more than just a good ratio
+g2=graph(users,min_common=3)
+print(edges(g2))
 
-# compare the jaccard score against raw overlap
-plt.scatter([k for a,b,z,k in s],[z for a,b,z,k in s],s=2,alpha=.15)
-plt.xlabel('shared liked movies')
-plt.ylabel('jaccard')
-plt.tight_layout()
-plt.savefig('overlap_vs_jaccard.png')
-plt.close()
-
-# try this to look at the nonzero scores separately
-# positive_scores=[score for a,b,score,common in s if score>0]
-# plt.hist(positive_scores,bins=35)
-# plt.xlabel('nonzero jaccard')
-# plt.ylabel('pairs')
-# plt.tight_layout()
-# plt.savefig('nonzero_similarity.png')
-# plt.close()
+# try this to see how a minimum number of shared movies changes the graph
+# for minimum in [0,1,3,5]:
+#     sample=graph(users[:100],.1,min_common=minimum)
+#     print(minimum,edges(sample),density(sample))
