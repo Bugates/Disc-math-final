@@ -47,23 +47,21 @@ def bk(g):
             if r:
                 out.append(r)
             return
-        for v in sorted(p):
+        u=max(p|x,key=lambda v:(len(g[v]&p),-v))
+        for v in sorted(p-g[u]):
             rec(r|{v},p&g[v],x&g[v])
             p.remove(v)
             x.add(v)
     rec(set(),set(g),set())
     return out
 
-g=graph(users[:50],.15)
+g=graph(users[:150],.15)
 cs=bk(g)
-print(len(cs))
-print(max(cs,key=len,default=set()))
+print(len(cs),max(map(len,cs),default=0))
 assert all(valid(g,c) for c in cs)
 
-# try this to check whether the cliques can be extended
-# for c in cs[:5]:
-#     extensions=[]
-#     for v in g:
-#         if v not in c and c<=g[v]:
-#             extensions.append(v)
-#     print(sorted(c),extensions)
+# try this to compare the clique counts at a higher threshold
+# for cutoff in [.15,.2,.3]:
+#     small=graph(users[:100],cutoff)
+#     groups=bk(small)
+#     print(cutoff,len(groups),max(map(len,groups),default=0))
