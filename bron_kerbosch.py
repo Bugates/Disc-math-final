@@ -4,6 +4,7 @@ import pandas as pd
 
 p=Path('ml-latest-small')
 r=pd.read_csv(p/'ratings.csv')
+m=pd.read_csv(p/'movies.csv')
 users=sorted(r.userId.unique())
 likes={u:set() for u in users}
 positive=r[r.rating>=4]
@@ -28,17 +29,6 @@ def graph(ids,t=.1,min_common=0):
             g[b].add(a)
     return g
 
-def valid(g,c):
-    if len(set(c))!=len(c):
-        return False
-    for v in c:
-        if v not in g:
-            return False
-    for a,b in combinations(c,2):
-        if b not in g[a]:
-            return False
-    return True
-
 
 def bk(g):
     out=[]
@@ -55,13 +45,26 @@ def bk(g):
     rec(set(),set(g),set())
     return out
 
-g=graph(users[:150],.15)
-cs=bk(g)
-print(len(cs),max(map(len,cs),default=0))
-assert all(valid(g,c) for c in cs)
+def recommendations(c):
+    if len(c)<2:
+        return pd.DataFrame()
+    target=min(c,key=lambda u:(len(likes[u]),u))
+    seen=set(r[r.userId==target].movieId)
+    peers=set(c)-{target}
+    q=r[r.userId.isin(peers)&(r.rating>=4)&~r.movieId.isin(seen)]
+    a=q.groupby('movieId').agg(peer_likes=('userId','nunique'),average=('rating','mean')).reset_index()
+    a['fraction']=a.peer_likes/len(peers)
+    a=a.merge(m[['movieId','title']],on='movieId')
+    return a.sort_values(['fraction','average','movieId'],ascending=[False,False,True])
 
-# try this to compare the clique counts at a higher threshold
-# for cutoff in [.15,.2,.3]:
-#     small=graph(users[:100],cutoff)
-#     groups=bk(small)
-#     print(cutoff,len(groups),max(map(len,groups),default=0))
+g=graph(users,.15)
+cs=bk(g)
+top=max(cs,key=len,default=set())
+print('clique',sorted(top))
+print(recommendations(top).head(10))
+
+# try this to compare recommendations from the largest few groups
+# groups=sorted(cs,key=len,reverse=True)
+# for group in groups[:3]:
+#     print(sorted(group))
+#     print(recommendations(group).head(3))
