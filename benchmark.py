@@ -152,20 +152,45 @@ rows=[]
 for trial in range(3):
     order=users.copy()
     random.Random(101+trial).shuffle(order)
-    for t in [.05,.075,.10,.15,.2,.3]:
-        for x in run(graph(order[:160],t)):
-            rows.append(dict(trial=trial,threshold=t,**x))
-d=pd.DataFrame(rows)
-d.to_csv('threshold_trials.csv',index=False)
-print(d[['trial','threshold','density']].drop_duplicates().to_string(index=False))
+    for n in [8,12,16,40,80,160]:
+        for x in run(graph(order[:n])):
+            rows.append(dict(trial=trial,threshold=.1,**x))
+df=pd.DataFrame(rows)
+df.to_csv('runtime_trials.csv',index=False)
+print(pd.crosstab(df.algorithm,df.status))
 
-# try this to plot density instead of runtime for this sweep
-# import matplotlib.pyplot as plt
-# summary=d[['trial','threshold','density']].drop_duplicates()
-# for trial,part in summary.groupby('trial'):
-#     plt.plot(part.threshold,part.density,'o-',label=str(trial))
-# plt.xlabel('threshold')
-# plt.ylabel('density')
-# plt.legend()
-# plt.savefig('density_by_trial.png')
+import matplotlib.pyplot as plt
+
+# only completed runs are included in the median
+for a,part in df[df.status=='complete'].groupby('algorithm'):
+    med=part.groupby('n').seconds.median()
+    plt.plot(med.index,med.values,'o-',label=a)
+plt.yscale('log')
+plt.xlabel('number of users')
+plt.ylabel('median completed runtime in seconds')
+plt.legend()
+plt.tight_layout()
+plt.savefig('runtime.png')
+plt.close()
+
+a=df[(df.algorithm=='greedy')&(df.status=='complete')].dropna(subset=['optimum']).copy()
+a=a[a.optimum>0]
+a['quality']=a.clique_size/a.optimum
+plt.scatter(a.n,a.quality)
+plt.xlabel('number of users')
+plt.ylabel('fraction of certified optimum')
+plt.tight_layout()
+plt.savefig('greedy_quality.png')
+plt.close()
+
+# this can hide timeouts so use the completion table as well
+# df.groupby(['algorithm','n']).seconds.mean().unstack(0).plot()
+
+# try this to plot completed benchmark counts too
+# completed=df[df.status=='complete']
+# counts=completed.groupby(['n','algorithm']).size().unstack(fill_value=0)
+# counts.plot(kind='bar')
+# plt.ylabel('completed runs')
+# plt.tight_layout()
+# plt.savefig('completed_counts.png')
 # plt.close()
