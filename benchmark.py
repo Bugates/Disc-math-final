@@ -114,14 +114,17 @@ def measure(g):
         rows.append(dict(algorithm=key,n=len(g),seconds=dt,clique_size=len(c)))
     return rows
 
-order=users.copy()
-random.Random(101).shuffle(order)
-rows=[]
-for n in [8,12,16,40,80,160]:
-    rows+=measure(graph(order[:n]))
-print(pd.DataFrame(rows).to_string(index=False))
 
-# try this to measure a tiny sample multiple times to see timing noise
-# small=graph(order[:12])
-# for trial in range(3):
-#     print(trial,pd.DataFrame(measure(small)))
+rows=[]
+for trial in range(3):
+    order=users.copy()
+    random.Random(101+trial).shuffle(order)
+    for n in [8,12,16,40,80,160]:
+        for row in measure(graph(order[:n])):
+            rows.append(dict(trial=trial,**row))
+df=pd.DataFrame(rows)
+print(df.groupby(['algorithm','n']).seconds.median())
+df.to_csv('runtime_trials.csv',index=False)
+
+# try this to compare the range of runtimes across trials
+# print(df.groupby(['algorithm','n']).seconds.agg(['min','median','max']))
