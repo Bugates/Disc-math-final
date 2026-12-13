@@ -152,15 +152,20 @@ rows=[]
 for trial in range(3):
     order=users.copy()
     random.Random(101+trial).shuffle(order)
-    for n in [8,12,16,40,80,160]:
-        for x in run(graph(order[:n])):
-            rows.append(dict(trial=trial,threshold=.1,**x))
-df=pd.DataFrame(rows)
-df.to_csv('runtime_trials.csv',index=False)
-print(pd.crosstab(df.algorithm,df.status))
+    for t in [.05,.075,.10,.15,.2,.3]:
+        for x in run(graph(order[:160],t)):
+            rows.append(dict(trial=trial,threshold=t,**x))
+d=pd.DataFrame(rows)
+d.to_csv('threshold_trials.csv',index=False)
+print(d[['trial','threshold','density']].drop_duplicates().to_string(index=False))
 
-# try this to compare a short and longer time limit
-# small=graph(order[:40])
-# for seconds in [.01,.5]:
-#     result=solve(small,'bk',seconds=seconds)
-#     print(seconds,result['status'],result['clique_size'])
+# try this to plot density instead of runtime for this sweep
+# import matplotlib.pyplot as plt
+# summary=d[['trial','threshold','density']].drop_duplicates()
+# for trial,part in summary.groupby('trial'):
+#     plt.plot(part.threshold,part.density,'o-',label=str(trial))
+# plt.xlabel('threshold')
+# plt.ylabel('density')
+# plt.legend()
+# plt.savefig('density_by_trial.png')
+# plt.close()
