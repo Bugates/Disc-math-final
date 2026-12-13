@@ -91,13 +91,36 @@ def bb(g,bound=True):
     go(set(),set(g))
     return best,calls,pruned
 
-g=graph(users[:15])
-print(bb(g))
-assert len(bb(g)[0])==len(brute(g))
+def bkmax(g):
+    return max(bk(g),key=len,default=set())
 
-# try this to compare the call counts with pruning enabled and disabled
-# small=graph(users[:12])
-# clique1,calls1,skipped1=bb(small,bound=True)
-# clique2,calls2,skipped2=bb(small,bound=False)
-# print(len(clique1),len(clique2))
-# print(calls1,calls2,skipped1)
+def branch(g):
+    return bb(g)[0]
+
+methods={'brute':brute,'greedy':greedy,'branch':branch,'bk':bkmax}
+
+import random
+
+def test():
+    for n in [0,1,5,9]:
+        for t in [0,.2,.6,1]:
+            rng=random.Random(101+n)
+            g={v:set() for v in range(n)}
+            for a,b in combinations(g,2):
+                if rng.random()<t:
+                    g[a].add(b)
+                    g[b].add(a)
+            out={key:f(g) for key,f in methods.items()}
+            assert all(valid(g,c) for c in out.values())
+            assert len(out['brute'])==len(out['branch'])==len(out['bk'])
+            assert len(out['greedy'])<=len(out['brute'])
+            for v in set(g)-out['greedy']:
+                assert not g[v]>=out['greedy']
+    print('small graph checks passed')
+
+test()
+
+# try this to look at a graph where greedy can miss the maximum
+# demo={0:{1,2,3,4},1:{0},2:{0},3:{0},4:{0},5:{6,7},6:{5,7},7:{5,6}}
+# print('greedy',greedy(demo))
+# print('brute',brute(demo))
