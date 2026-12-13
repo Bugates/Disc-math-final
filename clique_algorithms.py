@@ -64,15 +64,20 @@ def greedy(g):
         p &= g[v]
     return c
 
-g=graph(users[:150],.15)
-a=greedy(g)
-b=max(bk(g),key=len,default=set())
-print('greedy',len(a),'exact',len(b))
-assert valid(g,a)
+def brute(g):
+    best=set()
+    for k in range(1,len(g)+1):
+        for c in combinations(g,k):
+            if len(c)>len(best) and valid(g,c):
+                best=set(c)
+    return best
 
-# try this to check whether a smaller or denser sample changes the greedy result
-# for cutoff in [.1,.2,.3]:
-#     small=graph(users[:50],cutoff)
-#     fast=greedy(small)
-#     exact=max(bk(small),key=len,default=set())
-#     print(cutoff,len(fast),len(exact))
+g=graph(users[:12])
+for name,c in [('brute',brute(g)),('greedy',greedy(g)),('bk',max(bk(g),key=len,default=set()))]:
+    print(name,c,len(c))
+    assert valid(g,c)
+
+# try this to check a few smaller sample sizes first
+# for n in [6,8,10]:
+#     small=graph(users[:n])
+#     print(n,len(brute(small)),len(greedy(small)))
