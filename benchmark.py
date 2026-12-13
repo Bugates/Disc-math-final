@@ -39,92 +39,128 @@ def valid(g,c):
             return False
     return True
 
+def density(g):
+    return sum(map(len,g.values()))/(len(g)*(len(g)-1)) if len(g)>1 else 0
 
-def bk(g):
-    out=[]
-    def rec(r,p,x):
-        if not p and not x:
-            if r:
-                out.append(r)
-            return
-        u=max(p|x,key=lambda v:(len(g[v]&p),-v))
-        for v in sorted(p-g[u]):
-            rec(r|{v},p&g[v],x&g[v])
-            p.remove(v)
-            x.add(v)
-    rec(set(),set(g),set())
-    return out
-
-def greedy(g):
-    c=set()
-    p=set(g)
-    while p:
-        v=max(p,key=lambda u:(len(g[u]&p),-u))
-        c.add(v)
-        p &= g[v]
-    return c
-
-def brute(g):
-    best=set()
-    for k in range(1,len(g)+1):
-        for c in combinations(g,k):
-            if len(c)>len(best) and valid(g,c):
-                best=set(c)
-    return best
-
-def bb(g,bound=True):
-    best=set()
-    calls=0
-    pruned=0
-    def go(c,p):
-        nonlocal best,calls,pruned
-        calls+=1
-        if len(c)>len(best):
-            best=c
-        while p:
-            if bound and len(c)+len(p)<=len(best):
-                pruned+=1
-                return
-            v=max(p,key=lambda x:(len(p&g[x]),-x))
-            p.remove(v)
-            go(c|{v},p&g[v])
-    go(set(),set(g))
-    return best,calls,pruned
-
-def bkmax(g):
-    return max(bk(g),key=len,default=set())
-
-def branch(g):
-    return bb(g)[0]
-
-methods={'brute':brute,'greedy':greedy,'branch':branch,'bk':bkmax}
 
 import time
 import random
 
-def measure(g):
-    rows=[]
-    for key,f in methods.items():
-        if key=='brute' and len(g)>16:
-            continue
-        a=time.perf_counter()
-        c=f(g)
-        dt=time.perf_counter()-a
-        assert valid(g,c)
-        rows.append(dict(algorithm=key,n=len(g),seconds=dt,clique_size=len(c)))
-    return rows
+class Deadline(Exception):
+    pass
 
+def check(end):
+    if time.perf_counter()>=end:
+        raise Deadline
+
+def solve(g,name,seconds=2,bound=True,retain=0):
+    start=time.perf_counter()
+    end=start+seconds
+    best=set()
+    calls=0
+    cut=0
+    maximal=0
+    kept=[]
+    def update(c):
+        nonlocal best
+        if len(c)>len(best):
+            best=set(c)
+    def branch(c,p):
+        nonlocal calls,cut
+        check(end)
+        calls+=1
+        update(c)
+        while p:
+            check(end)
+            if bound and len(c)+len(p)<=len(best):
+                cut+=1
+                return
+            v=max(p,key=lambda x:(len(p&g[x]),-x))
+            p.remove(v)
+            branch(c|{v},p&g[v])
+    def bron(c,p,x):
+        nonlocal calls,maximal
+        check(end)
+        calls+=1
+        update(c)
+        if not p and not x:
+            if c:
+                maximal+=1
+                if len(kept)<retain:
+                    kept.append(c.copy())
+            return
+        u=max(p|x,key=lambda v:(len(p&g[v]),-v))
+        for v in sorted(p-g[u]):
+            bron(c|{v},p&g[v],x&g[v])
+            p.remove(v)
+            x.add(v)
+
+    status='complete'
+    try:
+        if name=='brute':
+            for k in range(1,len(g)+1):
+                for c in combinations(g,k):
+                    check(end)
+                    calls+=1
+                    if k>len(best) and valid(g,c):
+                        update(c)
+        elif name=='greedy':
+            c=set()
+            p=set(g)
+            while p:
+                check(end)
+                v=max(p,key=lambda x:(len(p&g[x]),-x))
+                c.add(v)
+                update(c)
+                p &= g[v]
+        elif name=='branch':
+            branch(set(),set(g))
+        elif name=='bk':
+            bron(set(),set(g),set())
+        else:
+            raise ValueError(name)
+    except Deadline:
+        status='timeout'
+    dt=time.perf_counter()-start
+    assert valid(g,best)
+    return dict(algorithm=name,status=status,seconds=dt,clique_size=len(best),clique=best,
+                certified=status=='complete' and name!='greedy',calls=calls,pruned=cut,
+                maximal=maximal,retained=kept)
+
+def run(g):
+    rows=[]
+    for a in ['brute','greedy','branch','bk']:
+        if a=='brute' and len(g)>16:
+            rows.append(dict(algorithm=a,status='skipped',clique_size=None,seconds=None,certified=False))
+        else:
+            x=solve(g,a)
+            x.pop('clique')
+            x.pop('retained')
+            rows.append(x)
+    exact={x['clique_size'] for x in rows if x['certified']}
+    assert len(exact)<=1
+    optimum=next(iter(exact),None)
+    for row in rows:
+        row['optimum']=optimum
+        if optimum is not None and row['clique_size'] is not None:
+            assert row['clique_size']<=optimum
+        row['n']=len(g)
+        row['density']=density(g)
+    return rows
 
 rows=[]
 for trial in range(3):
     order=users.copy()
     random.Random(101+trial).shuffle(order)
     for n in [8,12,16,40,80,160]:
-        for row in measure(graph(order[:n])):
-            rows.append(dict(trial=trial,**row))
+        for x in run(graph(order[:n])):
+            rows.append(dict(trial=trial,threshold=.1,**x))
 df=pd.DataFrame(rows)
-print(df.groupby(['algorithm','n']).seconds.median())
 df.to_csv('runtime_trials.csv',index=False)
+print(pd.crosstab(df.algorithm,df.status))
 
-# try this to compare the range of runtimes across trials
-# print(df.groupby(['algorithm','n']).seconds.agg(['min','median','max']))
+# try this to compare a short and longer time limit
+# small=graph(order[:40])
+# for seconds in [.01,.5]:
+#     result=solve(small,'bk',seconds=seconds)
+#     print(seconds,result['status'],result['clique_size'])
