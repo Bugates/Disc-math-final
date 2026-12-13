@@ -148,49 +148,35 @@ def run(g):
         row['density']=density(g)
     return rows
 
+import matplotlib.pyplot as plt
+
 rows=[]
 for trial in range(3):
     order=users.copy()
     random.Random(101+trial).shuffle(order)
-    for n in [8,12,16,40,80,160]:
-        for x in run(graph(order[:n])):
-            rows.append(dict(trial=trial,threshold=.1,**x))
-df=pd.DataFrame(rows)
-df.to_csv('runtime_trials.csv',index=False)
-print(pd.crosstab(df.algorithm,df.status))
-
-import matplotlib.pyplot as plt
-
-# only completed runs are included in the median
-for a,part in df[df.status=='complete'].groupby('algorithm'):
-    med=part.groupby('n').seconds.median()
-    plt.plot(med.index,med.values,'o-',label=a)
+    for n in [12,20,40,80]:
+        g=graph(order[:n])
+        a=solve(g,'branch',bound=False)
+        b=solve(g,'branch',bound=True)
+        if a['certified'] and b['certified']:
+            assert a['clique_size']==b['clique_size']
+        for flag,x in [(False,a),(True,b)]:
+            rows.append(dict(trial=trial,n=n,bound=flag,status=x['status'],calls=x['calls'],pruned=x['pruned']))
+d=pd.DataFrame(rows)
+d.to_csv('pruning.csv',index=False)
+for flag,x in d[d.status=='complete'].groupby('bound'):
+    q=x.groupby('n').calls.median()
+    plt.plot(q.index,q.values,'o-',label=str(flag))
 plt.yscale('log')
-plt.xlabel('number of users')
-plt.ylabel('median completed runtime in seconds')
-plt.legend()
+plt.xlabel('users')
+plt.ylabel('recursive calls')
+plt.legend(title='bound enabled')
 plt.tight_layout()
-plt.savefig('runtime.png')
+plt.savefig('pruning.png')
 plt.close()
 
-a=df[(df.algorithm=='greedy')&(df.status=='complete')].dropna(subset=['optimum']).copy()
-a=a[a.optimum>0]
-a['quality']=a.clique_size/a.optimum
-plt.scatter(a.n,a.quality)
-plt.xlabel('number of users')
-plt.ylabel('fraction of certified optimum')
-plt.tight_layout()
-plt.savefig('greedy_quality.png')
-plt.close()
-
-# this can hide timeouts so use the completion table as well
-# df.groupby(['algorithm','n']).seconds.mean().unstack(0).plot()
-
-# try this to plot completed benchmark counts too
-# completed=df[df.status=='complete']
-# counts=completed.groupby(['n','algorithm']).size().unstack(fill_value=0)
-# counts.plot(kind='bar')
-# plt.ylabel('completed runs')
-# plt.tight_layout()
-# plt.savefig('completed_counts.png')
-# plt.close()
+# try this to look at differences in recursive calls on pairs that both finished
+# finished=d[d.status=='complete']
+# paired=finished.pivot(index=['trial','n'],columns='bound',values='calls')
+# paired=paired.reindex(columns=[False,True]).dropna()
+# print(paired[False]-paired[True])
