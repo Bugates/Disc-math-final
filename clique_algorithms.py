@@ -72,12 +72,32 @@ def brute(g):
                 best=set(c)
     return best
 
-g=graph(users[:12])
-for name,c in [('brute',brute(g)),('greedy',greedy(g)),('bk',max(bk(g),key=len,default=set()))]:
-    print(name,c,len(c))
-    assert valid(g,c)
+def bb(g,bound=True):
+    best=set()
+    calls=0
+    pruned=0
+    def go(c,p):
+        nonlocal best,calls,pruned
+        calls+=1
+        if len(c)>len(best):
+            best=c
+        while p:
+            if bound and len(c)+len(p)<=len(best):
+                pruned+=1
+                return
+            v=max(p,key=lambda x:(len(p&g[x]),-x))
+            p.remove(v)
+            go(c|{v},p&g[v])
+    go(set(),set(g))
+    return best,calls,pruned
 
-# try this to check a few smaller sample sizes first
-# for n in [6,8,10]:
-#     small=graph(users[:n])
-#     print(n,len(brute(small)),len(greedy(small)))
+g=graph(users[:15])
+print(bb(g))
+assert len(bb(g)[0])==len(brute(g))
+
+# try this to compare the call counts with pruning enabled and disabled
+# small=graph(users[:12])
+# clique1,calls1,skipped1=bb(small,bound=True)
+# clique2,calls2,skipped2=bb(small,bound=False)
+# print(len(clique1),len(clique2))
+# print(calls1,calls2,skipped1)
